@@ -13,7 +13,7 @@ Arduino UNO R3 · PlatformIO · 마이크로컨트롤러응용 기말 프로젝�
 | `src/servo_t1.cpp` | Timer1 CTC, COMPA/COMPB 인터럽트로 서보 펄스 |
 | `src/buzzer_t2.cpp` | Timer2 CTC 비교 인터럽트로 부저 토글 |
 | `src/adc_in.cpp` | ADC 변환완료 인터럽트로 A1, A3 읽기 |
-| `src/buttons.cpp` | PCINT0 핀 변화 인터럽트, 디바운스, 길게 누름 |
+| `src/buttons.cpp` | PCINT0 핀 변화 인터럽트, 디바운스 |
 | `src/dht22.cpp` | DHT22 단선 통신 직접 구현 |
 | `src/proto.cpp` | UART 패킷 수신 FSM, 송신 |
 | `pc/metronome_pc.html` | **PC 프로그램 (Web Serial)**. Chrome/Edge 에서 파일을 열고 [연결]. 설치 필요 없음. [데모 모드]로 UNO 없이 화면 확인 |
@@ -46,14 +46,13 @@ Arduino UNO R3 · PlatformIO · 마이크로컨트롤러응용 기말 프로젝�
 | PC → UNO | `START` `STOP` | 시작 / 정지 |
 | | `BPM,n` | 40~208 |
 | | `SIG,n` | 박 수 1~4 |
-| | `SUB,n` | 쪼개기 1~4 |
 | | `ACC,1010` | 강세 패턴 (길이 = 박 수) |
 | | `VENT,n` | 통풍구 0=닫기 1=열기 2=자동(습도) |
 | | `PING` `GET` | 연결 확인 / 상태 요청 |
 | (테스트) | `SRV,각도` `LED,0~127` `NEO,0~3` `BEEP,Hz` `MOT,ms` `VMS,ms` `RAW` `TEST,0` | 점검용 명령. 3초 동안 표시 후 원래대로. `RAW` 응답: `RAW,가변저항,조도,거리,습도x10` |
 | UNO → PC | `ACK,CMD` | 성공 |
 | | `NAK,CS` `NAK,CMD` `NAK,RANGE` `NAK,LEN` `NAK,FMT` `NAK,BUSY` | 체크섬 / 모르는 명령 / 범위 / 길이 초과 / 형식 오류 / 지금은 못 함 |
-| | `ST,RUN,120,4,1` | 상태, BPM, 박 수, 쪼개기 (바뀔 때마다) |
+| | `ST,RUN,120,4` | 상태, BPM, 박 수 (바뀔 때마다) |
 | | `BEAT,i,n` | 박마다 |
 | | `HOLD,1` `HOLD,0` | 진자 잡기 시작 / 놓음 |
 | | `ENV,습도x10,온도x10,조도,통풍구,거리cm` | 2초마다 (거리 999 = 감지 없음) |
