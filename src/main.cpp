@@ -62,6 +62,7 @@ static uint16_t g_dist_cm = 999;        // 마지막 초음파 거리 (ENV 에 �
 static Adafruit_NeoPixel ring(NEO_COUNT, NEO_PIN, NEO_GRBW + NEO_KHZ800);
 static bool     g_ring_dirty = true;
 static bool     g_ring_flash = false;    // 박 직후 밝게 -> 120ms 뒤 어둡게
+static uint8_t  g_ring_bright = 0;       // 지금 링에 적용된 밝기
 static float    g_servo_deg = SERVO_CENTER;
 
 // =====================================================================
@@ -359,12 +360,18 @@ static uint32_t zone_color(uint8_t bpm, uint8_t div)   // 빠르기 구간별 �
     return ring.Color(r / div, g / div, b / div, 0);
 }
 
-static void update_ring()                  // 네오픽셀은 show() 동안 인터럽트가 꺼짐 -> 서보 펄스 사이에만
+static uint8_t ring_brightness()           // 조도값 CDS_DARK~CDS_BRIGHT -> 링 밝기 MIN~MAX
 {
     noInterrupts();
-    uint16_t cds = g_adc_cds;
+    int16_t cds = g_adc_cds;
     interrupts();
-    ring.setBrightness(NEO_BRIGHT_MIN + (uint32_t)cds * (NEO_BRIGHT_MAX - NEO_BRIGHT_MIN) / 1023);   // 밝은 방 = 밝게
+    cds = constrain(cds, CDS_DARK, CDS_BRIGHT);          // 범위를 벗어난 값은 끝값으로
+    return map(cds, CDS_DARK, CDS_BRIGHT, NEO_BRIGHT_MIN, NEO_BRIGHT_MAX);   // 밝은 방 = 밝게
+}
+
+static void update_ring()                  // 네오픽셀은 show() 동안 인터럽트가 꺼짐 -> 서보 펄스 사이에만
+{
+    ring.setBrightness(g_ring_bright = ring_brightness());
     ring.clear();
 
     if (test_on() && g_test_neo >= 0) {    // 테스트 : 링 전체 한 색
@@ -508,6 +515,8 @@ void loop()
     if (g_servo_frame != last_frame) {
         last_frame = g_servo_frame;
         update_servo();
+        // 방 밝기가 눈에 띄게 변했으면 링을 다시 그림 (정지 중에도 바로 반응)
+        if (abs((int16_t)ring_brightness() - g_ring_bright) >= 6) g_ring_dirty = true;
 
         if (g_ring_dirty && !buzzer_busy()) {           // 클릭 소리 끝난 뒤에 링 갱신
             g_ring_dirty = false;

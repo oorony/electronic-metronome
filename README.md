@@ -26,7 +26,7 @@ Arduino UNO R3 · PlatformIO · 마이크로컨트롤러응용 기말 프로젝�
 | A0 | 서보 신호 | 전원은 어댑터(레일 B) |
 | A1 | 가변저항 | BPM 40~208, 잡기 감지 |
 | A2 | 수동 부저 | |
-| A3 | 조도센서 | 5V → CdS → A3 → 10k → GND |
+| A3 | 조도센서 | 5V → CdS → A3 → 220Ω → GND (값 범위가 좁아 코드에서 보정) |
 | A4 | 네오픽셀 DIN | 16개 GRBW |
 | A5 | 초음파 Trig | |
 | D2~D5 | 박 LED 4개 | Active Low |

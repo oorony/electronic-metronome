@@ -239,7 +239,7 @@ function renderEnv(f) {
   $('humS').textContent = h < 40 ? '건조 (D6 LED)' : h > 60 ? '습함 (D8 LED, 통풍구 열기)' : '적정 (D7 LED)';
   $('humB').style.background = h < 40 ? '#d9822b' : h > 60 ? '#3d7bd9' : '#1d9e75';
   $('tmpV').textContent = t.toFixed(1) + '℃'; bar('tmpB', (t + 10) / 50 * 100);
-  $('luxV').textContent = lux; bar('luxB', lux / 1023 * 100);
+  $('luxV').textContent = lux; bar('luxB', Math.min(100, lux / 150 * 100));
   if (d !== null) { $('dstV').textContent = d >= 999 ? '감지 없음' : d + ' cm'; bar('dstB', d >= 999 ? 0 : 100 - d); }
   S.vent = vent; renderVent();
 }
