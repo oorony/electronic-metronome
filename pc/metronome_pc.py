@@ -1,4 +1,4 @@
-"""스마트 연습 메트로놈 PC 프로그램 (Python + pyserial + tkinter)
+"""전자 메트로놈 PC 프로그램 (Python + pyserial + tkinter)
 
 설치 :  pip install pyserial
 실행 :  python metronome_pc.py
@@ -105,7 +105,7 @@ class Link:
 class App(tk.Tk):
     def __init__(self):
         super().__init__()
-        self.title("스마트 메트로놈 PC")
+        self.title("전자 메트로놈 PC")
         self.geometry("760x620")
         self.link = Link(None)
         self.pending = None          # (body, cmd, sent_time, retry)

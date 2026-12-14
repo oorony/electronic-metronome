@@ -1,4 +1,4 @@
-// main.cpp : 스마트 연습 메트로놈 - 상태 기계(FSM)와 loop
+// main.cpp : 전자 메트로놈 - 상태 기계(FSM)와 loop
 //
 // 상태
 //   ST_STOP : 정지. 진자는 가운데, 링은 BPM 게이지
