@@ -165,11 +165,6 @@ class App(tk.Tk):
         self.sig_cb.set(4)
         self.sig_cb.grid(row=1, column=1)
         self.sig_cb.bind("<<ComboboxSelected>>", lambda e: self.send(f"SIG,{self.sig_cb.get()}"))
-        ttk.Label(ct, text="쪼개기").grid(row=1, column=2)
-        self.sub_cb = ttk.Combobox(ct, values=["1 없음", "2 8분", "3 셋잇단", "4 16분"], width=8, state="readonly")
-        self.sub_cb.current(0)
-        self.sub_cb.grid(row=1, column=3)
-        self.sub_cb.bind("<<ComboboxSelected>>", lambda e: self.send(f"SUB,{self.sub_cb.get()[0]}"))
         ttk.Label(ct, text="강세").grid(row=1, column=4)
         self.acc_vars = [tk.BooleanVar(value=(i == 0)) for i in range(4)]
         accf = ttk.Frame(ct)
@@ -340,9 +335,9 @@ class App(tk.Tk):
             else:
                 self.pending = None
                 self._pump()
-        elif cmd == "ST" and len(f) >= 5:
+        elif cmd == "ST" and len(f) >= 4:
             self.bpm_lbl.config(text=f[2])
-            self.state_lbl.config(text=f"상태: {f[1]}   {f[3]}박   쪼개기 {f[4]}")
+            self.state_lbl.config(text=f"상태: {f[1]}   {f[3]}박")
             self.sig = int(f[3])
             self.sig_cb.set(f[3])
             if f[1] == "STOP":

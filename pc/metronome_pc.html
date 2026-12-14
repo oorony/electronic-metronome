@@ -76,7 +76,7 @@ summary{cursor:pointer;color:var(--mute);font-size:14px}
         </div>
         <div>
           <div><span class="badge" id="state">-</span><span class="zone" id="zone"></span></div>
-          <div class="small" id="sigTxt">박 수 - · 쪼개기 -</div>
+          <div class="small" id="sigTxt">박 수 -</div>
           <div class="beats" id="beats"></div>
         </div>
       </div>
@@ -117,7 +117,6 @@ summary{cursor:pointer;color:var(--mute);font-size:14px}
       <div class="row"><button class="pri" id="btnStart">▶ 시작</button><button id="btnStop">■ 정지</button><button id="btnGet">상태 요청</button><button id="btnPing">PING</button></div>
       <div class="row"><label>BPM</label><input type="range" id="bpmR" min="40" max="208" value="120"><input type="number" id="bpmN" min="40" max="208" value="120"><button id="btnBpm">보내기</button></div>
       <div class="row"><label>박 수</label><span id="sigBtns"></span></div>
-      <div class="row"><label>쪼개기</label><span id="subBtns"></span></div>
       <div class="row"><label>강세</label><span id="accBtns"></span><button id="btnAcc">강세 보내기</button></div>
       <div class="toast" id="toast"></div>
     </div>
@@ -147,7 +146,7 @@ summary{cursor:pointer;color:var(--mute);font-size:14px}
 const $ = id => document.getElementById(id);
 const ZONES = [[40,'Largo','#5b7fd6'],[60,'Adagio','#3aa0c7'],[76,'Andante','#1d9e75'],[108,'Moderato','#7fa82a'],[120,'Allegro','#d9822b'],[168,'Presto','#e2553a']];
 const zoneOf = b => { let z = ZONES[0]; for (const q of ZONES) if (b >= q[0]) z = q; return z; };
-const S = { bpm: 0, sig: 4, sub: 1, state: '-', beat: 0, acc: [1,0,0,0], lastBeat: 0, side: 1, vent: null, ventMode: 2 };
+const S = { bpm: 0, sig: 4, state: '-', beat: 0, acc: [1,0,0,0], lastBeat: 0, side: 1, vent: null, ventMode: 2 };
 const logRows = [];
 
 // ---------------- 패킷 ----------------
@@ -201,7 +200,7 @@ function handle(body) {
       if (pending && f[1] === 'CS') pending.t = 0; else { pending = null; pump(); }
       break;
     case 'ST':
-      S.state = f[1]; S.bpm = +f[2]; S.sig = +f[3]; S.sub = +f[4];
+      S.state = f[1]; S.bpm = +f[2]; S.sig = +f[3];
       if (S.state !== 'RUN') S.beat = 0;
       renderTop(); break;
     case 'BEAT':
@@ -221,7 +220,7 @@ function renderTop() {
   $('bpm').textContent = S.bpm || '--';
   const z = zoneOf(S.bpm); $('zone').textContent = S.bpm ? z[1] : ''; $('zone').style.color = z[2];
   const st = $('state'); st.textContent = S.state; st.className = 'badge ' + S.state;
-  $('sigTxt').textContent = `${S.sig}박 · 쪼개기 ${['','없음','8분','셋잇단','16분'][S.sub] || '-'}`;
+  $('sigTxt').textContent = `${S.sig}박`;
   $('beats').innerHTML = [1,2,3,4].map(i => `<div class="b ${i > S.sig ? 'off' : ''} ${S.acc[i-1] ? 'acc' : ''}" id="b${i}">${i}</div>`).join('');
   if (document.activeElement !== $('bpmR') && S.bpm) { $('bpmR').value = S.bpm; $('bpmN').value = S.bpm; }
   drawButtons();
@@ -250,7 +249,6 @@ function renderVent() {
 }
 function drawButtons() {
   $('sigBtns').innerHTML = [1,2,3,4].map(n => `<button class="${n === S.sig ? 'sel' : ''}" data-sig="${n}">${n}</button>`).join(' ');
-  $('subBtns').innerHTML = ['없음','8분','셋잇단','16분'].map((t, i) => `<button class="${i+1 === S.sub ? 'sel' : ''}" data-sub="${i+1}">${t}</button>`).join(' ');
   $('accBtns').innerHTML = [1,2,3,4].slice(0, S.sig).map(n => `<button class="${S.acc[n-1] ? 'sel' : ''}" data-acc="${n}">${n}</button>`).join(' ');
 }
 // 진자 애니메이션 : 박마다 끝->끝 (cos 로 끝에서 느려짐)
@@ -315,16 +313,15 @@ function writeRaw(s) {
 }
 
 // ---------------- 데모 모드 : UNO 흉내 (화면 확인용) ----------------
-const M = { st: 'STOP', bpm: 120, sig: 4, sub: 1, beat: 0, vent: 0, t0: 0, sec: 0 };
+const M = { st: 'STOP', bpm: 120, sig: 4, beat: 0, vent: 0, t0: 0, sec: 0 };
 const out = b => setTimeout(() => feed(pkt(b)), 30);
 function mock(s) {
   const body = s.slice(1, s.lastIndexOf('*')), [c, a] = body.split(','), v = +a;
-  const ok = () => out('ACK,' + c), st = () => out(`ST,${M.st},${M.bpm},${M.sig},${M.sub}`);
+  const ok = () => out('ACK,' + c), st = () => out(`ST,${M.st},${M.bpm},${M.sig}`);
   if (c === 'START') { ok(); M.st = 'RUN'; M.beat = 0; st(); }
   else if (c === 'STOP') { ok(); M.st = 'STOP'; st(); }
   else if (c === 'BPM') { if (v < 40 || v > 208 || isNaN(v)) return out('NAK,RANGE'); ok(); M.bpm = v; st(); }
   else if (c === 'SIG') { if (v < 1 || v > 4) return out('NAK,RANGE'); ok(); M.sig = v; M.beat = 0; st(); }
-  else if (c === 'SUB') { if (v < 1 || v > 4) return out('NAK,RANGE'); ok(); M.sub = v; st(); }
   else if (c === 'VENT') { if (v > 2 || isNaN(v)) return out('NAK,RANGE'); ok(); if (v < 2 && v !== M.vent) { M.vent = v; out('VENT,' + v); } }
   else if (c === 'SRV') { if (M.st !== 'STOP') return out('NAK,BUSY'); if (isNaN(v) || v > 180) return out('NAK,RANGE'); ok(); }
   else if (['LED','NEO','BEEP','MOT','VMS','TEST'].includes(c)) { if (a !== undefined && isNaN(v)) return out('NAK,RANGE'); ok(); }
@@ -356,7 +353,6 @@ $('btnBpm').onclick = () => send('BPM,' + $('bpmN').value);
 document.addEventListener('click', e => {
   const b = e.target.closest('button'); if (!b) return;
   if (b.dataset.sig) { send('SIG,' + b.dataset.sig); S.acc = [1,0,0,0]; }
-  if (b.dataset.sub) send('SUB,' + b.dataset.sub);
   if (b.dataset.acc) { const i = +b.dataset.acc - 1; S.acc[i] = S.acc[i] ? 0 : 1; drawButtons(); renderTop(); }
   if (b.dataset.vent) { S.ventMode = +b.dataset.vent; renderVent(); send('VENT,' + b.dataset.vent); }
 });
