@@ -37,6 +37,7 @@ static bool     g_force_st = false;      // GET 명령 -> 상태를 바로 보�
 
 // ---------------- 입력/센서 ----------------
 static int16_t  g_pot_f = 0;             // 필터 거친 가변저항 값
+static int16_t  g_pot_sum = 0;           // 가변저항 평균 x 8 (필터 계산용)
 static int16_t  g_pot_ref = 0;           // 마지막으로 "움직였다"고 본 값
 static int16_t  g_hum10 = -1, g_temp10 = 0;
 static bool     g_vent_open = false;     // 통풍구 상태 (켤 때는 닫힘으로 가정)
@@ -218,7 +219,9 @@ static void read_pot()
     noInterrupts();
     int16_t raw = g_adc_pot;               // ISR 이 쓰는 16비트 변수는 인터럽트 끄고 읽기
     interrupts();
-    g_pot_f = (g_pot_f * 7 + raw) / 8;     // 평균 필터 (잡음 줄이기, 새 값은 1/8 만 반영)
+    // 평균 필터 (잡음 줄이기, 새 값은 1/8 만 반영). 합계(x8)로 저장해서 버림 오차를 없앰
+    g_pot_sum += raw - g_pot_sum / 8;
+    g_pot_f = g_pot_sum / 8;
 
     int16_t d = abs(g_pot_f - g_pot_ref);
     // 재생 중에는 크게 돌려야 잡기 시작. 서보가 움직일 때 생기는 전원 잡음으로
@@ -367,14 +370,18 @@ static uint32_t zone_color(uint8_t bpm, uint8_t div)   // 빠르기 구간별 �
 
 // 조도 평균값. 링 자신의 빛(박마다 밝게/어둡게)이 조도센서에 들어가 밝기가 계속
 // 오르내리는(떨림) 것을 막으려고 천천히 따라가게 한다 (10ms 마다 새 값 1/16 반영)
-static int16_t g_cds_f = -1;
+// 정수 나눗셈 버림 때문에 (f*15+raw)/16 은 값이 올라갈 때 raw 보다 최대 15 아래에서 멈춘다.
+// -> 평균값의 16배(합계)를 저장해 두고 꺼낼 때만 16 으로 나눈다 (버림 오차가 1 이하)
+static int16_t g_cds_sum = -1;             // 조도 평균 x 16  (최대 1023 x 16 = 16368)
+static int16_t g_cds_f = 0;                // 조도 평균
 static void read_cds()
 {
     noInterrupts();
     int16_t raw = g_adc_cds;               // ISR 이 쓰는 16비트 변수는 인터럽트 끄고 읽기
     interrupts();
-    if (g_cds_f < 0) g_cds_f = raw;        // 처음 한 번은 그대로
-    else g_cds_f = (g_cds_f * 15 + raw) / 16;
+    if (g_cds_sum < 0) g_cds_sum = raw * 16;            // 처음 한 번은 그대로
+    else g_cds_sum += raw - g_cds_sum / 16;             // 새 값 1/16 반영
+    g_cds_f = g_cds_sum / 16;
 }
 
 static uint8_t ring_brightness()           // 조도값 CDS_DARK~CDS_BRIGHT -> 링 밝기 MIN~MAX
@@ -513,6 +520,7 @@ void setup()
     adc_start();
     delay(5);
     g_pot_f = g_pot_ref = g_adc_pot;
+    g_pot_sum = g_pot_f * 8;
     g_bpm = pot_to_bpm(g_pot_f);
 
     proto_send("HELLO,METRO,1");
@@ -535,7 +543,7 @@ void loop()
         last_frame = g_servo_frame;
         update_servo();
         // 방 밝기가 눈에 띄게 변했으면 링을 다시 그림 (정지 중에도 바로 반응)
-        if (abs((int16_t)ring_brightness() - g_ring_bright) >= 3) g_ring_dirty = true;
+        if (abs((int16_t)ring_brightness() - g_ring_bright) >= 2) g_ring_dirty = true;
 
         if (g_ring_dirty && !buzzer_busy()) {           // 클릭 소리 끝난 뒤에 링 갱신
             g_ring_dirty = false;
