@@ -1,0 +1,391 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>스마트 메트로놈 PC</title>
+<style>
+/* 스마트 메트로놈 PC 프로그램 (Web Serial)
+   Chrome / Edge 에서 이 파일을 열고 [연결] -> 포트 선택.
+   패킷: <BODY*CS>  CS = BODY 글자 XOR (16진수 2자리), 9600 8N1 */
+:root{--bg:#f6f4f1;--card:#fff;--ink:#1f1b17;--mute:#766d64;--line:#e5e0d9;--wood:#6b4426;--acc:#e2553a;--beat:#1d9e75;--warn:#d9822b;--blue:#3d7bd9}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 "Malgun Gothic","Noto Sans KR",system-ui,sans-serif}
+header{display:flex;flex-wrap:wrap;align-items:center;gap:10px;padding:12px 18px;background:var(--wood);color:#fff}
+header h1{font-size:19px;margin:0 12px 0 0;font-weight:700}
+.dot{width:12px;height:12px;border-radius:50%;background:#999;display:inline-block;margin-right:6px;vertical-align:-1px}
+.dot.on{background:#3ddc84;box-shadow:0 0 8px #3ddc84}
+button{font:inherit;cursor:pointer;border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:8px;padding:7px 13px;min-height:38px}
+button:hover{border-color:var(--mute)}
+button.pri{background:var(--acc);border-color:var(--acc);color:#fff}
+button.sel{background:var(--ink);color:#fff;border-color:var(--ink)}
+header button{background:#fff2;color:#fff;border-color:#fff5}
+main{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:14px;padding:14px 18px;max-width:1280px;margin:0 auto}
+@media(max-width:900px){main{grid-template-columns:minmax(0,1fr)}}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px 16px}
+h2{font-size:14px;color:var(--mute);margin:0 0 10px;font-weight:600}
+.top{display:grid;grid-template-columns:auto minmax(0,1fr);gap:18px;align-items:center}
+.bpm{font-size:76px;font-weight:800;line-height:.95;font-variant-numeric:tabular-nums}
+.zone{font-size:20px;font-weight:700}
+.badge{display:inline-block;padding:3px 12px;border-radius:999px;font-weight:700;font-size:14px;background:#ddd;color:#333;margin-right:6px}
+.badge.RUN{background:var(--beat);color:#fff}.badge.HOLD{background:var(--warn);color:#fff}.badge.STOP{background:#bbb;color:#222}
+.beats{display:flex;gap:12px;margin:14px 0 4px}
+.b{width:48px;height:48px;border-radius:50%;background:#e8e3dc;border:2px solid #d6cfc5;display:grid;place-items:center;font-weight:700;color:#9a9087;transition:background .08s}
+.b.off{opacity:.25}.b.hit{background:var(--beat);color:#fff;border-color:var(--beat)}.b.hit.acc{background:var(--acc);border-color:var(--acc)}
+.b.acc{border-color:var(--acc)}
+svg{display:block;width:100%;height:auto}
+.grid2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.meter{margin:4px 0 10px}
+.meter .lab{display:flex;justify-content:space-between;font-size:14px}
+.meter .val{font-weight:700;font-variant-numeric:tabular-nums}
+.bar{height:12px;border-radius:6px;background:#ece7e0;position:relative;overflow:hidden;margin-top:4px}
+.bar>i{position:absolute;inset:0 auto 0 0;background:var(--blue);border-radius:6px;transition:width .3s}
+.bar .z{position:absolute;top:0;bottom:0;background:#1d9e7522}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:6px 0}
+.row label{font-size:14px;color:var(--mute);min-width:56px}
+input[type=range]{flex:1;min-width:140px;accent-color:var(--acc);height:30px}
+input[type=number]{width:72px;font:inherit;padding:6px;border:1px solid var(--line);border-radius:8px}
+.vent{display:flex;align-items:center;gap:12px}
+.vent svg{width:64px;height:64px}
+.toast{font-size:13px;min-height:20px;color:var(--mute)}
+.toast.bad{color:#c0392b;font-weight:700}
+details{margin-top:4px}
+summary{cursor:pointer;color:var(--mute);font-size:14px}
+#log{font:12.5px/1.55 Consolas,monospace;background:#1f1b17;color:#e9e2d8;border-radius:10px;padding:8px 10px;height:220px;overflow:auto;white-space:pre-wrap;margin-top:8px}
+#log .tx{color:#7fc4ff}#log .bad{color:#ff8a7a}#log .info{color:#c9b78f}
+.small{font-size:13px;color:var(--mute)}
+</style>
+</head>
+<body>
+<header>
+  <h1>스마트 메트로놈</h1>
+  <button id="btnConn">연결</button>
+  <button id="btnDemo" title="UNO 없이 화면 확인용">데모 모드</button>
+  <span><span class="dot" id="linkDot"></span><span id="linkTxt">연결 안 됨</span></span>
+  <span class="small" style="color:#fff9" id="hbTxt"></span>
+</header>
+
+<main>
+  <!-- 왼쪽: 상태 -->
+  <section style="display:grid;gap:14px">
+    <div class="card">
+      <div class="top">
+        <div>
+          <div class="bpm" id="bpm">--</div>
+          <div class="small">BPM</div>
+        </div>
+        <div>
+          <div><span class="badge" id="state">-</span><span class="zone" id="zone"></span></div>
+          <div class="small" id="sigTxt">박 수 - · 쪼개기 -</div>
+          <div class="beats" id="beats"></div>
+        </div>
+      </div>
+      <svg id="pend" viewBox="0 0 400 190" aria-label="진자">
+        <polygon points="150,180 250,180 222,20 178,20" fill="#a8743f"/>
+        <polygon points="160,176 240,176 216,28 184,28" fill="#efe6d8"/>
+        <g id="arm"><rect x="197" y="40" width="6" height="134" rx="3" fill="#8a8278"/><rect x="186" y="70" width="28" height="18" rx="3" fill="#cfc7bb" stroke="#8a8278"/><circle cx="200" cy="174" r="6" fill="#5c564f"/></g>
+        <text x="20" y="30" font-size="14" fill="#766d64" id="holdTxt"></text>
+      </svg>
+    </div>
+
+    <div class="card">
+      <h2>센서</h2>
+      <div class="grid2">
+        <div class="meter"><div class="lab"><span>습도</span><span class="val" id="humV">-</span></div>
+          <div class="bar"><span class="z" style="left:40%;width:20%"></span><i id="humB" style="width:0"></i></div>
+          <div class="small" id="humS">40~60% 적정</div></div>
+        <div class="meter"><div class="lab"><span>온도</span><span class="val" id="tmpV">-</span></div>
+          <div class="bar"><i id="tmpB" style="width:0;background:var(--warn)"></i></div></div>
+        <div class="meter"><div class="lab"><span>조도 (링 밝기)</span><span class="val" id="luxV">-</span></div>
+          <div class="bar"><i id="luxB" style="width:0;background:#e0b020"></i></div></div>
+        <div class="meter"><div class="lab"><span>초음파 거리</span><span class="val" id="dstV">-</span></div>
+          <div class="bar"><span class="z" style="left:0;width:10%;background:#e2553a33"></span><i id="dstB" style="width:0;background:#7a5cc7"></i></div>
+          <div class="small">10cm 안에 손 0.3초 → 시작/정지</div></div>
+      </div>
+      <div class="vent">
+        <svg viewBox="0 0 64 64" id="ventIco"><circle cx="32" cy="32" r="28" fill="#e8e3dc" stroke="#cfc7bb"/>
+          <g id="ventBlades"><path d="M32 32 L58 32 A26 26 0 0 0 32 6 Z" fill="#8a8278"/><path d="M32 32 L6 32 A26 26 0 0 0 32 58 Z" fill="#8a8278"/></g></svg>
+        <div><div style="font-weight:700" id="ventTxt">통풍구 -</div><div class="small" id="ventMode">자동 (습도 60% 초과 시 열림)</div></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 오른쪽: 제어 -->
+  <section style="display:grid;gap:14px;align-content:start">
+    <div class="card">
+      <h2>원격 제어</h2>
+      <div class="row"><button class="pri" id="btnStart">▶ 시작</button><button id="btnStop">■ 정지</button><button id="btnGet">상태 요청</button><button id="btnPing">PING</button></div>
+      <div class="row"><label>BPM</label><input type="range" id="bpmR" min="40" max="208" value="120"><input type="number" id="bpmN" min="40" max="208" value="120"><button id="btnBpm">보내기</button></div>
+      <div class="row"><label>박 수</label><span id="sigBtns"></span></div>
+      <div class="row"><label>쪼개기</label><span id="subBtns"></span></div>
+      <div class="row"><label>강세</label><span id="accBtns"></span><button id="btnAcc">강세 보내기</button></div>
+      <div class="toast" id="toast"></div>
+    </div>
+
+    <div class="card">
+      <h2>테스트 (점검용 · 시연 전 지워도 됨)</h2>
+      <div class="row"><label>통풍구</label><button class="pri" data-vent="1">열기</button><button class="pri" data-vent="0">닫기</button><button data-vent="2">자동</button></div>
+      <div class="row"><label>모터</label><input type="number" id="motMs" value="200" min="20" max="999"> ms <button id="btnMot">모터만 돌리기</button></div>
+      <div class="row"><label>90°시간</label><input type="number" id="vms" value="360" min="50" max="999"> ms <button id="btnVms">셔터 회전 시간 설정</button></div>
+      <div class="row"><label>서보</label><input type="range" id="srvR" min="0" max="180" value="90"><span class="val" id="srvV" style="min-width:40px">90°</span><button id="btnSrv">이동 (정지 중)</button></div>
+      <div class="row"><label>LED</label><span class="small" style="width:100%">누르면 바로 켜짐 (3초 유지, 다시 누르면 끔)</span><span id="ledBtns"></span><button id="btnLedAll">전부</button><button id="btnLedOff">끄기</button></div>
+      <div class="row"><label>네오픽셀</label><button data-neo="0" style="color:#d33">빨강</button><button data-neo="1" style="color:#1a8">초록</button><button data-neo="2" style="color:#36c">파랑</button><button data-neo="3">흰색</button></div>
+      <div class="row"><label>부저</label><button data-beep="800">800Hz</button><button data-beep="1000">1000Hz</button><button data-beep="2000">2000Hz</button></div>
+      <div class="row"><label>센서</label><button id="btnRaw">원본값 읽기</button><span class="small" id="rawTxt">가변저항 - · 조도 - · 거리 - · 습도 -</span></div>
+    </div>
+
+    <div class="card">
+      <h2>통신 로그</h2>
+      <div class="row"><label style="min-width:0"><input type="checkbox" id="showHb"> HB/BEAT 표시</label><button id="btnCsv">CSV 저장</button><button id="btnClr">지우기</button></div>
+      <details><summary>패킷 보기</summary><div id="log"></div></details>
+    </div>
+  </section>
+</main>
+
+<script>
+{
+const $ = id => document.getElementById(id);
+const ZONES = [[40,'Largo','#5b7fd6'],[60,'Adagio','#3aa0c7'],[76,'Andante','#1d9e75'],[108,'Moderato','#7fa82a'],[120,'Allegro','#d9822b'],[168,'Presto','#e2553a']];
+const zoneOf = b => { let z = ZONES[0]; for (const q of ZONES) if (b >= q[0]) z = q; return z; };
+const S = { bpm: 0, sig: 4, sub: 1, state: '-', beat: 0, acc: [1,0,0,0], lastBeat: 0, side: 1, vent: null, ventMode: 2 };
+const logRows = [];
+
+// ---------------- 패킷 ----------------
+const cs = s => { let x = 0; for (const c of s) x ^= c.charCodeAt(0); return x.toString(16).toUpperCase().padStart(2, '0'); };
+const pkt = s => `<${s}*${cs(s)}>`;
+let rxBuf = null;
+function feed(text) {                         // 수신 FSM : '<' 부터 '>' 까지
+  for (const ch of text) {
+    if (ch === '<') { rxBuf = ''; continue; }
+    if (rxBuf === null) continue;
+    if (ch === '>') {
+      const p = rxBuf; rxBuf = null;
+      const i = p.lastIndexOf('*');
+      if (i < 0) { log('RX', p, 'bad'); continue; }
+      const body = p.slice(0, i), c = p.slice(i + 1).toUpperCase();
+      if (c !== cs(body)) { log('RX', `체크섬 오류 ${p}`, 'bad'); continue; }
+      handle(body);
+    } else { rxBuf += ch; if (rxBuf.length > 48) rxBuf = null; }
+  }
+}
+
+// ---------------- 송신 : 하나씩, ACK 기다림, 1초 재전송(3번) ----------------
+const q = []; let pending = null;
+function send(body) { q.push(body); pump(); }
+function pump() {
+  if (pending || !q.length) return;
+  const body = q.shift();
+  pending = { body, cmd: body.split(',')[0], t: performance.now(), n: 0 };
+  writeRaw(pkt(body)); log('TX', pkt(body), 'tx');
+}
+function retryCheck() {
+  if (!pending || performance.now() - pending.t < 1000) return;
+  if (++pending.n >= 3) { toast(`${pending.cmd} 응답 없음 (3번 실패)`, true); log('ERR', `${pending.cmd} 응답 없음`, 'bad'); pending = null; pump(); return; }
+  pending.t = performance.now(); writeRaw(pkt(pending.body)); log('TX', `재전송 ${pending.n}: ${pending.body}`, 'tx');
+}
+
+// ---------------- 수신 처리 ----------------
+let lastHb = 0;
+function handle(body) {
+  const f = body.split(','), cmd = f[0];
+  if (cmd !== 'HB' && cmd !== 'BEAT') log('RX', body);
+  else if ($('showHb').checked) log('RX', body);
+  switch (cmd) {
+    case 'HB': lastHb = performance.now(); $('hbTxt').textContent = `UNO 가동 ${f[1]}초`; break;
+    case 'HELLO': toast('UNO 부팅됨'); send('GET'); break;
+    case 'ACK':
+      if (pending && f[1] === pending.cmd) { toast(`✔ ${pending.cmd} 완료`); pending = null; pump(); }
+      break;
+    case 'NAK':
+      toast(`✖ 거부됨: ${({CS:'체크섬 오류',CMD:'모르는 명령',RANGE:'값 범위 오류',BUSY:'지금은 못 함 (정지 상태에서 / 모터 도는 중)',LEN:'너무 김',FMT:'형식 오류'})[f[1]] || f[1]}`, true);
+      if (pending && f[1] === 'CS') pending.t = 0; else { pending = null; pump(); }
+      break;
+    case 'ST':
+      S.state = f[1]; S.bpm = +f[2]; S.sig = +f[3]; S.sub = +f[4];
+      if (S.state !== 'RUN') S.beat = 0;
+      renderTop(); break;
+    case 'BEAT':
+      S.beat = +f[1]; S.sig = +f[2]; S.lastBeat = performance.now(); S.side = -S.side;
+      flashBeat(); break;
+    case 'HOLD': $('holdTxt').textContent = f[1] === '1' ? '✋ 진자 잡는 중 (템포 조절)' : ''; break;
+    case 'ENV': renderEnv(f); break;
+    case 'VENT': S.vent = f[1] === '1'; renderVent(); break;
+    case 'RAW': $('rawTxt').textContent = `가변저항 ${f[1]} · 조도 ${f[2]} · 거리 ${+f[3] >= 999 ? '없음' : f[3] + 'cm'} · 습도 ${(+f[4] / 10).toFixed(1)}%`; break;
+    case 'HAND': toast('✋ 손 감지 → 시작/정지'); break;
+    case 'ERR': toast(`센서 오류: ${f[1]}`, true); break;
+  }
+}
+
+// ---------------- 화면 ----------------
+function renderTop() {
+  $('bpm').textContent = S.bpm || '--';
+  const z = zoneOf(S.bpm); $('zone').textContent = S.bpm ? z[1] : ''; $('zone').style.color = z[2];
+  const st = $('state'); st.textContent = S.state; st.className = 'badge ' + S.state;
+  $('sigTxt').textContent = `${S.sig}박 · 쪼개기 ${['','없음','8분','셋잇단','16분'][S.sub] || '-'}`;
+  $('beats').innerHTML = [1,2,3,4].map(i => `<div class="b ${i > S.sig ? 'off' : ''} ${S.acc[i-1] ? 'acc' : ''}" id="b${i}">${i}</div>`).join('');
+  if (document.activeElement !== $('bpmR') && S.bpm) { $('bpmR').value = S.bpm; $('bpmN').value = S.bpm; }
+  drawButtons();
+}
+function flashBeat() {
+  renderTop();
+  const el = $('b' + S.beat); if (!el) return;
+  el.classList.add('hit'); if (S.acc[S.beat-1]) el.classList.add('acc');
+  setTimeout(() => el.classList.remove('hit'), 140);
+}
+function bar(id, pct) { $(id).style.width = Math.max(0, Math.min(100, pct)) + '%'; }
+function renderEnv(f) {
+  const h = +f[1] / 10, t = +f[2] / 10, lux = +f[3], vent = f[4] === '1', d = f.length > 5 ? +f[5] : null;
+  $('humV').textContent = h.toFixed(1) + '%'; bar('humB', h);
+  $('humS').textContent = h < 40 ? '건조 (D6 LED)' : h > 60 ? '습함 (D8 LED, 통풍구 열기)' : '적정 (D7 LED)';
+  $('humB').style.background = h < 40 ? '#d9822b' : h > 60 ? '#3d7bd9' : '#1d9e75';
+  $('tmpV').textContent = t.toFixed(1) + '℃'; bar('tmpB', (t + 10) / 50 * 100);
+  $('luxV').textContent = lux; bar('luxB', lux / 1023 * 100);
+  if (d !== null) { $('dstV').textContent = d >= 999 ? '감지 없음' : d + ' cm'; bar('dstB', d >= 999 ? 0 : 100 - d); }
+  S.vent = vent; renderVent();
+}
+function renderVent() {
+  $('ventTxt').textContent = S.vent === null ? '통풍구 -' : S.vent ? '통풍구 열림' : '통풍구 닫힘';
+  $('ventBlades').setAttribute('transform', `rotate(${S.vent ? 90 : 0} 32 32)`);
+  $('ventMode').textContent = ['수동: 닫기 고정', '수동: 열기 고정', '자동 (습도 60% 초과 시 열림)'][S.ventMode];
+}
+function drawButtons() {
+  $('sigBtns').innerHTML = [1,2,3,4].map(n => `<button class="${n === S.sig ? 'sel' : ''}" data-sig="${n}">${n}</button>`).join(' ');
+  $('subBtns').innerHTML = ['없음','8분','셋잇단','16분'].map((t, i) => `<button class="${i+1 === S.sub ? 'sel' : ''}" data-sub="${i+1}">${t}</button>`).join(' ');
+  $('accBtns').innerHTML = [1,2,3,4].slice(0, S.sig).map(n => `<button class="${S.acc[n-1] ? 'sel' : ''}" data-acc="${n}">${n}</button>`).join(' ');
+}
+// 진자 애니메이션 : 박마다 끝->끝 (cos 로 끝에서 느려짐)
+function anim() {
+  let a = 0;
+  if (S.state === 'RUN' && S.bpm) {
+    const ivl = 60000 / S.bpm, amp = 40 - (S.bpm - 40) * 25 / 168;
+    const p = Math.min(1, (performance.now() - S.lastBeat) / ivl);
+    a = S.side * amp * Math.cos(Math.PI * p);
+  } else if (S.state === 'HOLD') a = 40 - (S.bpm - 40) * 25 / 168;
+  $('arm').setAttribute('transform', `rotate(${a.toFixed(1)} 200 174)`);
+  retryCheck();
+  const alive = port && performance.now() - lastHb < 3000;
+  $('linkDot').classList.toggle('on', !!alive || demo);
+  $('linkTxt').textContent = demo ? '데모 모드' : !port ? '연결 안 됨' : alive ? '연결됨' : 'HB 없음 (UNO 확인)';
+  requestAnimationFrame(anim);
+}
+let toastT;
+function toast(msg, bad) { const t = $('toast'); t.textContent = msg; t.className = 'toast' + (bad ? ' bad' : ''); clearTimeout(toastT); toastT = setTimeout(() => t.textContent = '', 4000); }
+function log(dir, text, cls) {
+  const time = new Date().toLocaleTimeString('ko-KR', { hour12: false });
+  logRows.push([Date.now(), dir, text]); if (logRows.length > 5000) logRows.shift();
+  const el = $('log'), d = document.createElement('div');
+  if (cls) d.className = cls; d.textContent = `${time}  ${dir.padEnd(4)} ${text}`;
+  el.appendChild(d); while (el.children.length > 300) el.firstChild.remove(); el.scrollTop = el.scrollHeight;
+}
+
+// ---------------- Web Serial ----------------
+let port = null, writer = null, demo = false;
+async function connect() {
+  if (port) { await disconnect(); return; }
+  if (!('serial' in navigator)) { toast('이 브라우저는 Web Serial을 지원하지 않아요. Chrome이나 Edge로 여세요.', true); return; }
+  try {
+    port = await navigator.serial.requestPort();
+    await port.open({ baudRate: 9600, dataBits: 8, parity: 'none', stopBits: 1 });
+  } catch (e) { port = null; toast('연결 실패: ' + e.message + ' (시리얼 모니터가 켜져 있으면 닫으세요)', true); return; }
+  $('btnConn').textContent = '연결 해제'; lastHb = performance.now(); log('INFO', '포트 열림 (UNO 리셋 → 2초 뒤 상태 요청)', 'info');
+  writer = port.writable.getWriter();
+  setTimeout(() => send('GET'), 2200);
+  readLoop();
+}
+async function readLoop() {
+  const dec = new TextDecoder();
+  while (port && port.readable) {
+    const reader = port.readable.getReader(); port._reader = reader;
+    try { for (;;) { const { value, done } = await reader.read(); if (done) break; feed(dec.decode(value)); } }
+    catch (e) { log('ERR', '읽기 오류: ' + e.message, 'bad'); }
+    finally { reader.releaseLock(); }
+    break;
+  }
+}
+async function disconnect() {
+  try { port._reader && await port._reader.cancel(); } catch (e) {}
+  try { writer && writer.releaseLock(); } catch (e) {}
+  try { await port.close(); } catch (e) {}
+  port = null; writer = null; $('btnConn').textContent = '연결'; log('INFO', '연결 해제', 'info');
+}
+function writeRaw(s) {
+  if (demo) { mock(s); return; }
+  if (!writer) { toast('먼저 [연결]을 누르세요', true); pending = null; q.length = 0; return; }
+  writer.write(new TextEncoder().encode(s)).catch(e => log('ERR', e.message, 'bad'));
+}
+
+// ---------------- 데모 모드 : UNO 흉내 (화면 확인용) ----------------
+const M = { st: 'STOP', bpm: 120, sig: 4, sub: 1, beat: 0, vent: 0, t0: 0, sec: 0 };
+const out = b => setTimeout(() => feed(pkt(b)), 30);
+function mock(s) {
+  const body = s.slice(1, s.lastIndexOf('*')), [c, a] = body.split(','), v = +a;
+  const ok = () => out('ACK,' + c), st = () => out(`ST,${M.st},${M.bpm},${M.sig},${M.sub}`);
+  if (c === 'START') { ok(); M.st = 'RUN'; M.beat = 0; st(); }
+  else if (c === 'STOP') { ok(); M.st = 'STOP'; st(); }
+  else if (c === 'BPM') { if (v < 40 || v > 208 || isNaN(v)) return out('NAK,RANGE'); ok(); M.bpm = v; st(); }
+  else if (c === 'SIG') { if (v < 1 || v > 4) return out('NAK,RANGE'); ok(); M.sig = v; M.beat = 0; st(); }
+  else if (c === 'SUB') { if (v < 1 || v > 4) return out('NAK,RANGE'); ok(); M.sub = v; st(); }
+  else if (c === 'VENT') { if (v > 2 || isNaN(v)) return out('NAK,RANGE'); ok(); if (v < 2 && v !== M.vent) { M.vent = v; out('VENT,' + v); } }
+  else if (c === 'SRV') { if (M.st !== 'STOP') return out('NAK,BUSY'); if (isNaN(v) || v > 180) return out('NAK,RANGE'); ok(); }
+  else if (['LED','NEO','BEEP','MOT','VMS','TEST'].includes(c)) { if (a !== undefined && isNaN(v)) return out('NAK,RANGE'); ok(); }
+  else if (c === 'RAW') { ok(); out(`RAW,512,640,${Math.random() < .5 ? 8 : 999},523`); }
+  else if (c === 'ACC' || c === 'PING') ok();
+  else if (c === 'GET') { ok(); st(); }
+  else out('NAK,CMD');
+}
+function demoTick() {
+  if (!demo) return;
+  const now = performance.now();
+  if (now - M.t0 >= 1000) { M.t0 = now; M.sec++; out('HB,' + M.sec);
+    if (M.sec % 2 === 0) out(`ENV,${520 + Math.round(Math.random() * 20)},231,${600 + Math.round(Math.random() * 40)},${M.vent},${Math.random() < .1 ? 8 : 999}`); }
+  if (M.st === 'RUN' && now - (M.lb || 0) >= 60000 / M.bpm) { M.lb = now; M.beat = M.beat % M.sig + 1; out(`BEAT,${M.beat},${M.sig}`); }
+  setTimeout(demoTick, 10);
+}
+
+// ---------------- 이벤트 ----------------
+$('btnConn').onclick = connect;
+$('btnDemo').onclick = () => { demo = !demo; $('btnDemo').classList.toggle('sel', demo); if (demo) { lastHb = performance.now(); out('HELLO,METRO,1'); demoTick(); } };
+$('btnStart').onclick = () => send('START');
+$('btnStop').onclick = () => send('STOP');
+$('btnGet').onclick = () => send('GET');
+$('btnPing').onclick = () => send('PING');
+$('bpmR').oninput = () => $('bpmN').value = $('bpmR').value;
+$('bpmN').oninput = () => $('bpmR').value = $('bpmN').value;
+$('bpmR').onchange = () => send('BPM,' + $('bpmR').value);
+$('btnBpm').onclick = () => send('BPM,' + $('bpmN').value);
+document.addEventListener('click', e => {
+  const b = e.target.closest('button'); if (!b) return;
+  if (b.dataset.sig) { send('SIG,' + b.dataset.sig); S.acc = [1,0,0,0]; }
+  if (b.dataset.sub) send('SUB,' + b.dataset.sub);
+  if (b.dataset.acc) { const i = +b.dataset.acc - 1; S.acc[i] = S.acc[i] ? 0 : 1; drawButtons(); renderTop(); }
+  if (b.dataset.vent) { S.ventMode = +b.dataset.vent; renderVent(); send('VENT,' + b.dataset.vent); }
+});
+$('btnAcc').onclick = () => send('ACC,' + S.acc.slice(0, S.sig).join(''));
+const ledMask = [0,0,0,0,0,0,0];
+function drawLed() { $('ledBtns').innerHTML = ['박1','박2','박3','박4','건조','적정','습함'].map((t, i) => `<button class="${ledMask[i] ? 'sel' : ''}" data-led="${i}">${t}</button>`).join(' '); }
+drawLed();
+$('srvR').oninput = () => $('srvV').textContent = $('srvR').value + '°';
+$('btnSrv').onclick = () => send('SRV,' + $('srvR').value);
+$('btnMot').onclick = () => send('MOT,' + $('motMs').value);
+$('btnVms').onclick = () => send('VMS,' + $('vms').value);
+const sendLed = () => send('LED,' + ledMask.reduce((a, v, i) => a | (v << i), 0));
+$('btnLedAll').onclick = () => { ledMask.fill(1); drawLed(); sendLed(); };
+$('btnLedOff').onclick = () => { ledMask.fill(0); drawLed(); send('TEST,0'); };
+$('btnRaw').onclick = () => send('RAW');
+document.addEventListener('click', e => {
+  const b = e.target.closest('button'); if (!b) return;
+  if (b.dataset.led) { const i = +b.dataset.led; ledMask[i] ^= 1; drawLed(); sendLed(); }
+  if (b.dataset.neo) send('NEO,' + b.dataset.neo);
+  if (b.dataset.beep) send('BEEP,' + b.dataset.beep);
+});
+$('btnClr').onclick = () => { $('log').innerHTML = ''; logRows.length = 0; };
+$('btnCsv').onclick = () => {
+  const csv = 'time,dir,packet\n' + logRows.map(r => `${new Date(r[0]).toISOString()},${r[1]},"${String(r[2]).replace(/"/g, '""')}"`).join('\n');
+  const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob(['﻿' + csv], { type: 'text/csv' }));
+  a.download = 'metronome_log_' + Date.now() + '.csv'; a.click();
+};
+renderTop(); renderVent(); anim();
+}
+</script>
+</body>
+</html>
