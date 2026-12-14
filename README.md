@@ -1,28 +1,23 @@
-
-
-https://github.com/user-attachments/assets/3b726034-cba7-46d0-8599-2b22ff9c2f92
-
-
-
-https://github.com/user-attachments/assets/321baca2-d88b-4b54-9dfe-541165e5dc63
-
-
-
-https://github.com/user-attachments/assets/4eef3a92-50b6-4343-8716-8ea42caf2a06
-
 # 전자 메트로놈
 
 Arduino UNO R3 · PlatformIO · 마이크로컨트롤러응용 기말 프로젝트
 
 ## 시연 영상
 
-| 영상 | 내용 |
-|---|---|
-| [▶ 1. 외형과 기본 동작 (46초)](docs/media/demo1.mp4) | 앞·옆·뒤 외형, 버튼으로 시작·정지, 가변저항으로 템포 조절, 버튼으로 박 수 변경 |
-| [▶ 2. 조도·초음파 (33초)](docs/media/demo2.mp4) | 조도에 따른 링 밝기 변화, 손 제스처로 시작·정지 |
-| [▶ 3. 습도·통풍구 (25초)](docs/media/demo3.mp4) | 습도에 따른 LED 변화와 통풍구 셔터 동작 |
+### 1. 외형과 기본 동작 (46초)
+앞·옆·뒤 외형, 버튼으로 시작·정지, 가변저항으로 템포 조절, 버튼으로 박 수 변경
 
-링크를 누르면 GitHub에서 바로 재생됩니다.
+https://github.com/user-attachments/assets/3b726034-cba7-46d0-8599-2b22ff9c2f92
+
+### 2. 조도·초음파 (33초)
+조도에 따른 링 밝기 변화, 손 제스처로 시작·정지
+
+https://github.com/user-attachments/assets/321baca2-d88b-4b54-9dfe-541165e5dc63
+
+### 3. 습도·통풍구 (25초)
+습도에 따른 LED 변화와 통풍구 셔터 동작
+
+https://github.com/user-attachments/assets/4eef3a92-50b6-4343-8716-8ea42caf2a06
 
 ## 사진
 
