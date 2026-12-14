@@ -31,7 +31,7 @@
 #define SUB_MAX 4          // 박 쪼개기 1=없음 2=8분 3=셋잇단 4=16분
 
 #define SERVO_CENTER 90    // 진자가 똑바로 섰을 때 서보 각도
-#define SERVO_DIR    1     // 오른쪽이 +각도면 1, 반대로 달았으면 -1
+#define SERVO_DIR   -1     // 오른쪽이 +각도면 1, 반대로 달았으면 -1 (실측 : 반대)
 #define AMP_SLOW     40    // BPM_MIN 일 때 진폭(도)
 #define AMP_FAST     15    // BPM_MAX 일 때 진폭(도)
 
@@ -42,7 +42,7 @@
 #define HUM_DRY  40        // 이 값 미만이면 건조
 #define HUM_WET  60        // 이 값 초과면 습함 -> 통풍구 열기
 #define HUM_VENT_CLOSE 55  // 이 값 미만이면 통풍구 닫기 (히스테리시스)
-#define VENT_MS  360       // 셔터 90도 회전 시간 (42RPM -> 1바퀴 약 1.43초 -> 90도 약 0.36초). 실측해서 조정
+#define VENT_MS  200       // 셔터 90도 회전 시간 (실측값)
 
 #define HAND_CM   10       // 손 감지 거리
 #define HAND_FREE_CM 15    // 손을 뗐다고 보는 거리
