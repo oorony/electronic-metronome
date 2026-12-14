@@ -20,7 +20,7 @@
 #define HUM_WET_BIT PB0   // D8  : 습도 LED 습함 (Active Low)
 #define RELAY_BIT   PB1   // D9  : 릴레이 IN (점퍼 H : HIGH = ON) -> 통풍구 셔터 모터
 #define BTN1_BIT    PB2   // D10 : 버튼1 (박자 수)   PCINT2
-#define BTN2_BIT    PB3   // D11 : 버튼2 (시작/정지, 길게=쪼개기)  PCINT3
+#define BTN2_BIT    PB3   // D11 : 버튼2 (시작/정지)  PCINT3
 #define ECHO_PIN    12    // D12 : 초음파 Echo (pulseIn 사용)
 #define DHT_BIT     PB5   // D13 : DHT22 DATA
 
@@ -28,7 +28,6 @@
 #define BPM_MIN 40
 #define BPM_MAX 208
 #define SIG_MAX 4          // 한 마디 최대 박 수
-#define SUB_MAX 4          // 박 쪼개기 1=없음 2=8분 3=셋잇단 4=16분
 
 #define SERVO_CENTER 90    // 진자가 똑바로 섰을 때 서보 각도
 #define SERVO_DIR   -1     // 오른쪽이 +각도면 1, 반대로 달았으면 -1 (실측 : 반대)
@@ -38,7 +37,6 @@
 #define GRAB_THRESHOLD 6   // 정지/잡기 중 : 가변저항 값이 이만큼 변하면 BPM 갱신 (잡기 중이면 놓을 시각 연장)
 #define GRAB_START    16   // 재생 중 : 이만큼 변해야 "잡았다"고 판단 (서보 전원 잡음으로 잘못 잡히는 것 방지)
 #define RELEASE_MS     1000// 이 시간 동안 안 움직이면 "놓았다"
-#define LONG_PRESS_MS  600 // 버튼2 길게 누름 기준
 
 #define HUM_DRY  40        // 이 값 미만이면 건조
 #define HUM_WET  60        // 이 값 초과면 습함 -> 통풍구 열기

@@ -22,7 +22,6 @@ enum State { ST_STOP, ST_RUN, ST_HOLD };
 static State    g_state = ST_STOP;
 static uint8_t  g_bpm = 120;
 static uint8_t  g_sig = 4;               // 한 마디 박 수 1~4
-static uint8_t  g_sub = 1;               // 박 쪼개기 1~4
 static bool     g_accent[SIG_MAX] = {true, false, false, false};
 
 static int8_t   g_beat = -1;             // 현재 박 번호 0~(sig-1), -1 = 아직 없음
@@ -30,7 +29,6 @@ static int8_t   g_side = -1;             // 박 순간 진자가 있는 쪽 (+1 
 static uint32_t g_beat_us = 0;           // 마지막 박 시각
 static uint32_t g_next_us = 0;           // 다음 박 시각
 static uint32_t g_ivl_us = 500000;       // 박 간격
-static uint8_t  g_sub_done = 1;          // 이번 박에서 낸 쪼개기 클릭 수
 static uint32_t g_release_ms = 0;        // HOLD 를 풀 시각
 static bool     g_hold_by_pot = false;   // HOLD 가 가변저항 때문인지 (시작 준비 동작과 구분)
 static bool     g_force_st = false;      // GET 명령 -> 상태를 바로 보냄
@@ -155,11 +153,6 @@ uint8_t handle_command(const char *cmd, const char *arg)
         g_sig = v; reset_accent(); g_beat = -1;
         return 0;
     }
-    if (!strcmp(cmd, "SUB")) {
-        if (!parse_int(arg, &v) || v < 1 || v > SUB_MAX) return 2;
-        g_sub = v;
-        return 0;
-    }
     if (!strcmp(cmd, "VENT")) {            // VENT,0 닫기  VENT,1 열기  VENT,2 자동
         if (!parse_int(arg, &v) || v > 2) return 2;
         g_vent_mode = v;
@@ -247,11 +240,8 @@ static void read_buttons()
         g_beat = -1;
         g_ring_dirty = true;
     }
-    uint8_t e2 = btn2_event();
-    if (e2 == 1) {                         // 버튼2 짧게 : 시작/정지
+    if (btn2_event()) {                    // 버튼2 : 시작/정지
         if (g_state == ST_STOP) metro_start(); else metro_stop();
-    } else if (e2 == 2) {                  // 버튼2 길게 : 박 쪼개기
-        g_sub = g_sub % SUB_MAX + 1;
     }
 }
 
@@ -305,7 +295,6 @@ static void beat_engine()
         if ((int32_t)(now - g_next_us) >= 0) g_next_us = now + g_ivl_us; // 너무 밀렸으면 다시 맞춤
         g_beat = (g_beat + 1) % g_sig;
         g_side = -g_side;
-        g_sub_done = 1;
 
         buzzer_beep(g_accent[g_beat] ? 2000 : 1000, 30);
         char b[16];
@@ -316,14 +305,6 @@ static void beat_engine()
         return;
     }
 
-    // 박 쪼개기 클릭 : 박 간격을 sub 등분한 자리마다
-    if (g_sub > 1 && g_sub_done < g_sub) {
-        uint32_t at = g_beat_us + g_ivl_us * g_sub_done / g_sub;
-        if ((int32_t)(now - at) >= 0) {
-            buzzer_beep(800, 15);
-            g_sub_done++;
-        }
-    }
     // 박 120ms 뒤 링을 어둡게
     if (g_ring_flash && now - g_beat_us > 120000UL) {
         g_ring_flash = false;
@@ -475,18 +456,18 @@ static void update_vent()
 
 static void send_status(bool force)        // 상태가 바뀌면 ST 패킷
 {
-    static uint8_t last[5] = {255, 0, 0, 0, 0};
-    uint8_t now[5] = {(uint8_t)g_state, g_bpm, g_sig, g_sub, g_vent_open};
-    if (!force && !memcmp(now, last, 5)) return;
+    static uint8_t last[4] = {255, 0, 0, 0};
+    uint8_t now[4] = {(uint8_t)g_state, g_bpm, g_sig, g_vent_open};
+    if (!force && !memcmp(now, last, 4)) return;
     // 9600bps 에서 ST 한 개가 약 23ms 걸린다. 가변저항을 돌릴 때마다 보내면 송신 버퍼가 차서
     // loop 가 멈추고 서보 갱신이 펄스 도중에 실행될 수 있음 -> 100ms 에 한 번만 보냄
     static uint32_t t_sent = 0;
     if (!force && millis() - t_sent < 100) return;
     t_sent = millis();
-    memcpy(last, now, 5);
+    memcpy(last, now, 4);
     const char *s = g_state == ST_RUN ? "RUN" : g_state == ST_HOLD ? "HOLD" : "STOP";
     char b[24];
-    snprintf(b, sizeof(b), "ST,%s,%d,%d,%d", s, g_bpm, g_sig, g_sub);
+    snprintf(b, sizeof(b), "ST,%s,%d,%d", s, g_bpm, g_sig);
     proto_send(b);
 }
 

@@ -7,9 +7,8 @@
 #define DEBOUNCE_MS 30
 
 static volatile uint8_t  s_prev = 0xFF;          // 이전 PINB 값
-static volatile uint32_t s_down_ms[2];           // 눌린 시각
 static volatile uint32_t s_last_ms[2];           // 마지막 엣지 시각 (디바운스용)
-static volatile uint8_t  s_event[2];             // 0=없음 1=짧게 2=길게
+static volatile uint8_t  s_event[2];             // 0=없음 1=눌렀다 뗌
 
 void buttons_init()
 {
@@ -28,11 +27,7 @@ static void handle(uint8_t i, uint8_t bit, uint8_t now, uint8_t changed, uint32_
     if (t - s_last_ms[i] < DEBOUNCE_MS) return;     // 채터링 무시
     s_last_ms[i] = t;
 
-    if (!(now & (1 << bit))) {                      // 1 -> 0 : 눌림
-        s_down_ms[i] = t;
-    } else {                                        // 0 -> 1 : 뗌
-        s_event[i] = (t - s_down_ms[i] >= LONG_PRESS_MS) ? 2 : 1;
-    }
+    if (now & (1 << bit)) s_event[i] = 1;           // 0 -> 1 : 뗌 = 한 번 누름
 }
 
 ISR(PCINT0_vect)

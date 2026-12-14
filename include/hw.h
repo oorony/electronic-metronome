@@ -20,7 +20,7 @@ extern volatile uint16_t g_adc_cds;
 
 // buttons.cpp   - PCINT0 그룹(D10, D11) 핀 변화 인터럽트
 void buttons_init();
-// 버튼 이벤트 : 0=없음 1=짧게 2=길게
+// 버튼 이벤트 : 0=없음 1=눌렀다 뗌
 uint8_t btn1_event();
 uint8_t btn2_event();
 
