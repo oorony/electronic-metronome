@@ -1,3 +1,15 @@
+
+
+https://github.com/user-attachments/assets/3b726034-cba7-46d0-8599-2b22ff9c2f92
+
+
+
+https://github.com/user-attachments/assets/321baca2-d88b-4b54-9dfe-541165e5dc63
+
+
+
+https://github.com/user-attachments/assets/4eef3a92-50b6-4343-8716-8ea42caf2a06
+
 # 전자 메트로놈
 
 Arduino UNO R3 · PlatformIO · 마이크로컨트롤러응용 기말 프로젝트
