@@ -457,6 +457,11 @@ static void send_status(bool force)        // 상태가 바뀌면 ST 패킷
     static uint8_t last[5] = {255, 0, 0, 0, 0};
     uint8_t now[5] = {(uint8_t)g_state, g_bpm, g_sig, g_sub, g_vent_open};
     if (!force && !memcmp(now, last, 5)) return;
+    // 9600bps 에서 ST 한 개가 약 23ms 걸린다. 가변저항을 돌릴 때마다 보내면 송신 버퍼가 차서
+    // loop 가 멈추고 서보 갱신이 펄스 도중에 실행될 수 있음 -> 100ms 에 한 번만 보냄
+    static uint32_t t_sent = 0;
+    if (!force && millis() - t_sent < 100) return;
+    t_sent = millis();
     memcpy(last, now, 5);
     const char *s = g_state == ST_RUN ? "RUN" : g_state == ST_HOLD ? "HOLD" : "STOP";
     char b[24];
