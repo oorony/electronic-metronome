@@ -35,7 +35,8 @@
 #define AMP_SLOW     40    // BPM_MIN 일 때 진폭(도)
 #define AMP_FAST     15    // BPM_MAX 일 때 진폭(도)
 
-#define GRAB_THRESHOLD 6   // 가변저항 값이 이만큼 변하면 "잡았다"고 판단
+#define GRAB_THRESHOLD 6   // 정지/잡기 중 : 가변저항 값이 이만큼 변하면 BPM 갱신 (잡기 중이면 놓을 시각 연장)
+#define GRAB_START    16   // 재생 중 : 이만큼 변해야 "잡았다"고 판단 (서보 전원 잡음으로 잘못 잡히는 것 방지)
 #define RELEASE_MS     1000// 이 시간 동안 안 움직이면 "놓았다"
 #define LONG_PRESS_MS  600 // 버튼2 길게 누름 기준
 

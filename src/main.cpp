@@ -218,15 +218,20 @@ static void read_pot()
     noInterrupts();
     int16_t raw = g_adc_pot;               // ISR 이 쓰는 16비트 변수는 인터럽트 끄고 읽기
     interrupts();
-    g_pot_f = (g_pot_f * 3 + raw) / 4;     // 간단한 평균 필터 (잡음 줄이기)
+    g_pot_f = (g_pot_f * 7 + raw) / 8;     // 평균 필터 (잡음 줄이기, 새 값은 1/8 만 반영)
 
-    if (abs(g_pot_f - g_pot_ref) >= GRAB_THRESHOLD) {   // 돌리고 있다!
-        g_pot_ref = g_pot_f;
-        g_bpm = pot_to_bpm(g_pot_f);
-        g_ring_dirty = true;
-        if (g_state == ST_RUN || (g_state == ST_HOLD && g_hold_by_pot)) {
-            hold_then_start(RELEASE_MS, true);  // 잡기 시작, 또는 놓을 시각 연장
-        }
+    int16_t d = abs(g_pot_f - g_pot_ref);
+    // 재생 중에는 크게 돌려야 잡기 시작. 서보가 움직일 때 생기는 전원 잡음으로
+    // 값이 조금 튀어도 "잡았다"로 오해해서 진자가 멈추는 것을 막는다
+    if (g_state == ST_RUN) {
+        if (d < GRAB_START) return;
+    } else if (d < GRAB_THRESHOLD) return;
+
+    g_pot_ref = g_pot_f;                   // 돌리고 있다!
+    g_bpm = pot_to_bpm(g_pot_f);
+    g_ring_dirty = true;
+    if (g_state == ST_RUN || (g_state == ST_HOLD && g_hold_by_pot)) {
+        hold_then_start(RELEASE_MS, true); // 잡기 시작, 또는 놓을 시각 연장
     }
 }
 
