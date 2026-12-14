@@ -50,8 +50,8 @@
 
 #define NEO_COUNT 16
 // 링은 UNO 5V(USB)에서 전원을 받으므로 밝기 상한을 낮게 (최대 약 120mA)
-#define NEO_BRIGHT_MIN 10
-#define NEO_BRIGHT_MAX 80
+#define NEO_BRIGHT_MIN 5
+#define NEO_BRIGHT_MAX 30  // 실측 : 80 은 눈부심 -> 30 으로 낮춤
 
 // 조도센서 분압 저항이 작아서(10k 대신 약 220옴) 값이 작게 나온다 (실측: 가림 13, 평소 70, 플래시 270).
 // -> 실제로 나오는 범위를 밝기 MIN~MAX 로 펼쳐서 사용. RAW 명령으로 실측해서 조정

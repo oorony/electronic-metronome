@@ -365,12 +365,21 @@ static uint32_t zone_color(uint8_t bpm, uint8_t div)   // 빠르기 구간별 �
     return ring.Color(r / div, g / div, b / div, 0);
 }
 
-static uint8_t ring_brightness()           // 조도값 CDS_DARK~CDS_BRIGHT -> 링 밝기 MIN~MAX
+// 조도 평균값. 링 자신의 빛(박마다 밝게/어둡게)이 조도센서에 들어가 밝기가 계속
+// 오르내리는(떨림) 것을 막으려고 천천히 따라가게 한다 (10ms 마다 새 값 1/16 반영)
+static int16_t g_cds_f = -1;
+static void read_cds()
 {
     noInterrupts();
-    int16_t cds = g_adc_cds;
+    int16_t raw = g_adc_cds;               // ISR 이 쓰는 16비트 변수는 인터럽트 끄고 읽기
     interrupts();
-    cds = constrain(cds, CDS_DARK, CDS_BRIGHT);          // 범위를 벗어난 값은 끝값으로
+    if (g_cds_f < 0) g_cds_f = raw;        // 처음 한 번은 그대로
+    else g_cds_f = (g_cds_f * 15 + raw) / 16;
+}
+
+static uint8_t ring_brightness()           // 조도값 CDS_DARK~CDS_BRIGHT -> 링 밝기 MIN~MAX
+{
+    int16_t cds = constrain(g_cds_f, CDS_DARK, CDS_BRIGHT);          // 범위를 벗어난 값은 끝값으로
     return map(cds, CDS_DARK, CDS_BRIGHT, NEO_BRIGHT_MIN, NEO_BRIGHT_MAX);   // 밝은 방 = 밝게
 }
 
@@ -517,7 +526,7 @@ void loop()
     uint32_t ms = millis();
 
     proto_poll();
-    if (ms - t_adc >= 10) { t_adc = ms; read_pot(); adc_start(); }
+    if (ms - t_adc >= 10) { t_adc = ms; read_pot(); read_cds(); adc_start(); }
     read_buttons();
     beat_engine();
 
@@ -526,7 +535,7 @@ void loop()
         last_frame = g_servo_frame;
         update_servo();
         // 방 밝기가 눈에 띄게 변했으면 링을 다시 그림 (정지 중에도 바로 반응)
-        if (abs((int16_t)ring_brightness() - g_ring_bright) >= 6) g_ring_dirty = true;
+        if (abs((int16_t)ring_brightness() - g_ring_bright) >= 3) g_ring_dirty = true;
 
         if (g_ring_dirty && !buzzer_busy()) {           // 클릭 소리 끝난 뒤에 링 갱신
             g_ring_dirty = false;
